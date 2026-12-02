@@ -1,8 +1,9 @@
+const fs=require('fs'); const path=require('path');
 const express=require('express'); const cors=require('cors'); const jwt=require('jsonwebtoken'); const bcrypt=require('bcryptjs');
 const {generateFormAXml,generateFormBXml}=require('./xml');
 const st=require('./status'); const v=require('./validation'); const {historyEntry}=require('./seed');
 const SECRET=process.env.JWT_SECRET||'dev-secret-change-me';
-function createApp(store){
+function createApp(store,opts={}){
   const app=express(); app.use(cors()); app.use(express.json());
   app.get('/api/health',(req,res)=>res.json({ok:true,service:'client-ca-form-portal'}));
   function auth(req,res,next){
@@ -87,6 +88,10 @@ function createApp(store){
     else if(req.user.role==='ca'){ if(String(form).toUpperCase()!=='B') return res.status(403).json({error:'The CA firm marks Form B uploaded'}); sub.uploadedFormB=true; }
     sub.status=st.statusAfterUpload(sub); touch(sub,req.user, req.user.role==='client'?'Marked Form A Uploaded':'Marked Form B Uploaded'); res.json(sub);
   });
+  if(opts.staticDir && fs.existsSync(path.join(opts.staticDir,'index.html'))){
+    app.use(express.static(opts.staticDir));
+    app.use((req,res,next)=>{ if(req.method==='GET' && !req.path.startsWith('/api')) return res.sendFile(path.join(opts.staticDir,'index.html')); next(); });
+  }
   app.use((req,res)=>res.status(404).json({error:'Not found'}));
   return app;
 }
